@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>GAPI Iframe Loader</title>
+  <title>Game Loader (Inline)</title>
   <style>
     body, html, iframe {
       margin: 0;
@@ -18,79 +18,99 @@
     }
   </style>
 </head>
+
 <body>
   <iframe id="userHtmlFrame" frameborder="0" scrolling="yes" style="overflow:auto;"></iframe>
 
   <script>
-    // Dynamically load GAPI
-    function loadGapi() {
-      var loaderScript = document.createElement('script');
-      loaderScript.src = 'https://apis.google.com/js/api.js?checkCookie=1';
-      loaderScript.onload = function () {
-        loadGapiClient();
-      };
-      (document.head || document.body).appendChild(loaderScript);
-    }
+    // This is your full game HTML (the same code you provided)
+    var gameHtml = `
+      <html>
+      <head>
+        <style>
+          body,html,iframe {margin:0;padding:0;height:100%;width:100%;overflow:hidden}
+          .forceIosScrolling {overflow:scroll;-webkit-overflow-scrolling:touch}
+        </style>
+        <script src="https://apis.google.com/_/scs/abc-static/_/js/k=gapi.lb.en.PLtFj_-5DjQ.O/m=gapi_rpc/rt=j/sv=1/d=1/ed=1/rs=AHpOoo-J85zQk73PCqZPyWTydWEIq3_4KA/cb=gapi.loaded_0?le=scs,fedcm_migration_mod" async></scr` + `ipt>
+        <script src="https://apis.google.com/js/api.js?checkCookie=1"></scr` + `ipt>
+      </head>
+      <body>
+        <iframe id="userHtmlFrame" frameborder="0" scrolling="yes" style="overflow: auto;"></iframe>
+        <script>
+          function loadGapi() {
+            var loaderScript = document.createElement('script');
+            loaderScript.setAttribute('src','https://apis.google.com/js/api.js?checkCookie=1');
+            loaderScript.onload = function() {
+              this.onload = function(){};
+              loadGapiClient();
+            };
+            loaderScript.onreadystatechange = function() {
+              if(this.readyState==='complete'){this.onload();}
+            };
+            (document.head||document.body||document.documentElement).appendChild(loaderScript);
+          }
 
-    // Update iframe contents
-    function updateUserHtmlFrame(userHtml, enableInteraction, forceIosScrolling) {
-      var frame = document.getElementById('userHtmlFrame');
-      if (enableInteraction) {
-        if (forceIosScrolling) {
-          var iframeParent = frame.parentElement;
-          iframeParent.classList.add('forceIosScrolling');
-        } else {
-          frame.style.overflow = 'auto';
-        }
-      } else {
-        frame.setAttribute('scrolling', 'no');
-        frame.style.pointerEvents = 'none';
-      }
-      clearCookies();
-      clearStorage();
-      frame.contentWindow.document.open();
-      frame.contentWindow.document.write('<base target="_blank">' + userHtml);
-      frame.contentWindow.document.close();
-    }
+          function updateUserHtmlFrame(userHtml, enableInteraction, forceIosScrolling) {
+            var frame = document.getElementById('userHtmlFrame');
+            if(enableInteraction){
+              if(forceIosScrolling){
+                var iframeParent = frame.parentElement;
+                iframeParent.classList.add('forceIosScrolling');
+              } else {
+                frame.style.overflow='auto';
+              }
+            } else {
+              frame.setAttribute('scrolling','no');
+              frame.style.pointerEvents='none';
+            }
+            clearCookies();
+            clearStorage();
+            frame.contentWindow.document.open();
+            frame.contentWindow.document.write('<base target="_blank">'+userHtml);
+            frame.contentWindow.document.close();
+          }
 
-    // GAPI initialization
-    function onGapiInitialized() {
-      if (gapi && gapi.rpc) {
-        gapi.rpc.call('..', 'innerFrameGapiInitialized');
-        gapi.rpc.register('updateUserHtmlFrame', updateUserHtmlFrame);
-      }
-    }
+          function onGapiInitialized(){
+            gapi.rpc.call('..','innerFrameGapiInitialized');
+            gapi.rpc.register('updateUserHtmlFrame',updateUserHtmlFrame);
+          }
 
-    function loadGapiClient() {
-      gapi.load('gapi.rpc', onGapiInitialized);
-    }
+          function loadGapiClient() {
+            gapi.load('gapi.rpc', onGapiInitialized);
+          }
 
-    // Clear cookies
-    function clearCookies() {
-      var cookies = document.cookie.split(";");
-      for (var i = 0; i < cookies.length; i++) {
-        var cookie = cookies[i];
-        var equalPosition = cookie.indexOf("=");
-        var name = equalPosition > -1 ? cookie.substr(0, equalPosition) : cookie;
-        document.cookie = name + "=;expires=Thu, 01 Jan 1970 00:00:00 GMT";
-        document.cookie = name + "=;expires=Thu, 01 Jan 1970 00:00:01 GMT;domain=.googleusercontent.com";
-      }
-    }
+          if(document.readyState==='complete'){
+            loadGapi();
+          } else {
+            self.addEventListener('load', loadGapi);
+          }
 
-    // Clear local/session storage
-    function clearStorage() {
-      try {
-        localStorage.clear();
-        sessionStorage.clear();
-      } catch (e) {}
-    }
+          function clearCookies(){
+            var cookies=document.cookie.split(";");
+            for(var i=0;i<cookies.length;i++){
+              var cookie=cookies[i];
+              var equalPosition=cookie.indexOf("=");
+              var name=equalPosition>-1?cookie.substr(0,equalPosition):cookie;
+              document.cookie=name+"=;expires=Thu, 01 Jan 1970 00:00:00 GMT";
+              document.cookie=name+"=;expires=Thu, 01 Jan 1970 00:00:01 GMT ;domain=.googleusercontent.com";
+            }
+          }
 
-    // Start loading
-    if (document.readyState === 'complete') {
-      loadGapi();
-    } else {
-      window.addEventListener('load', loadGapi);
-    }
+          function clearStorage(){
+            try{localStorage.clear();sessionStorage.clear();}catch(e){}
+          }
+        </scr` + `ipt>
+      </body>
+      </html>
+    `;
+
+    // Load it into the top-level iframe
+    var frame = document.getElementById('userHtmlFrame');
+    frame.contentWindow.document.open();
+    frame.contentWindow.document.write(gameHtml);
+    frame.contentWindow.document.close();
   </script>
 </body>
 </html>
+
+
